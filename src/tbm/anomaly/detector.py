@@ -8,6 +8,9 @@
 
 from __future__ import annotations
 
+import json
+import os
+from pathlib import Path
 from typing import Protocol
 
 import cv2
@@ -66,39 +69,56 @@ class AnomalibDetector:
     name = "anomalib"
     enabled = True
 
-    def __init__(self, cfg: AnomalySettings, device: str) -> None:
+    def __init__(self, cfg: AnomalySettings, device: str, models_dir: Path) -> None:
         self.cfg = cfg
-        if not cfg.weights.exists():
+        weights = Path(cfg.weights).resolve()
+        if not weights.exists():
             raise ModelNotAvailableError(
-                f"Anomaly weights not found at {cfg.weights}. Train with scripts/train_anomaly.py "
+                f"Anomaly weights not found at {weights}. Train with scripts/train_anomaly.py "
                 "or set anomaly.backend=none."
             )
+        # Anomalib .pt exports are pickles. Only load files we produced ourselves (inside
+        # models_dir) and only when explicitly allowed in the config.
+        if not cfg.trust_local_weights or models_dir.resolve() not in weights.parents:
+            raise ModelNotAvailableError(
+                "Refusing to load anomaly weights: they must live under paths.models_dir and "
+                "anomaly.trust_local_weights must be true."
+            )
+        os.environ["TRUST_REMOTE_CODE"] = "1"
         try:
             from anomalib.deploy import TorchInferencer
         except ImportError as exc:  # pragma: no cover - env dependent
             raise ModelNotAvailableError("anomalib is not installed") from exc
-        self._inferencer = TorchInferencer(path=cfg.weights, device="gpu" if device == "cuda" else "cpu")
+        self._inferencer = TorchInferencer(path=weights, device=device)
+        self.threshold = self._resolve_threshold(cfg, weights)
         self.name = f"anomalib:{cfg.model}"
+
+    @staticmethod
+    def _resolve_threshold(cfg: AnomalySettings, weights: Path) -> float:
+        if cfg.threshold is not None:
+            return float(cfg.threshold)
+        sidecar = weights.with_suffix(".json")
+        if sidecar.exists():
+            return float(json.loads(sidecar.read_text(encoding="utf-8"))["threshold"])
+        raise ModelNotAvailableError(
+            f"No anomaly threshold: set anomaly.threshold or provide {sidecar} (written by training)"
+        )
 
     def score(self, crop_bgr: np.ndarray) -> AnomalyResult:
         rgb = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2RGB)
         rgb = cv2.resize(rgb, (self.cfg.image_size, self.cfg.image_size), interpolation=cv2.INTER_AREA)
-        tensor = rgb.astype(np.float32) / 255.0
-        tensor = np.transpose(tensor, (2, 0, 1))[None]  # 1x3xHxW
-        import torch
-
-        pred = self._inferencer.predict(torch.from_numpy(tensor))
+        pred = self._inferencer.predict(rgb)
         score = _to_float(pred.pred_score)
         heat = _to_map(getattr(pred, "anomaly_map", None))
         if heat is not None:
             lo, hi = float(heat.min()), float(heat.max())
             heat = (heat - lo) / (hi - lo + 1e-8)
         return AnomalyResult(
-            score=score, is_anomalous=score >= self.cfg.threshold, backend=self.name, heatmap=heat
+            score=score, is_anomalous=score >= self.threshold, backend=self.name, heatmap=heat
         )
 
 
-def build_anomaly_detector(cfg: AnomalySettings, device: str) -> AnomalyDetector:
+def build_anomaly_detector(cfg: AnomalySettings, device: str, models_dir: Path) -> AnomalyDetector:
     if cfg.backend == "anomalib":
-        return AnomalibDetector(cfg, device)
+        return AnomalibDetector(cfg, device, models_dir)
     return NullAnomalyDetector()

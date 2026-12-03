@@ -134,7 +134,8 @@ class RFDETRLocaliser:
         except ImportError as exc:  # pragma: no cover - env dependent
             raise ModelNotAvailableError("rfdetr package not installed") from exc
         cls = {"nano": "RFDETRNano", "small": "RFDETRSmall", "medium": "RFDETRMedium"}[rc.variant]
-        self.model = getattr(rfdetr, cls)(pretrain_weights=str(rc.weights), resolution=rc.resolution, device=device)
+        # Checkpoints are produced by our own training run (scripts/train_localiser.py).
+        self.model = getattr(rfdetr, cls).from_checkpoint(str(rc.weights), device=device)
         try:
             self.model.optimize_for_inference()
         except Exception:  # optimisation is best-effort

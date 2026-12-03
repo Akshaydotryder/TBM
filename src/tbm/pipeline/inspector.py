@@ -37,7 +37,7 @@ class Inspector:
         self.calibration = calibration or load_calibration(settings.calibration)
         self.localiser = localiser or build_localiser(settings.localiser, self.device)
         self.measurer = SpliceMeasurer(settings.measurement)
-        self.anomaly = anomaly or build_anomaly_detector(settings.anomaly, self.device)
+        self.anomaly = anomaly or build_anomaly_detector(settings.anomaly, self.device, settings.paths.models_dir)
         self.decider = DecisionEngine(settings.spec, settings.measurement)
         self._lock = threading.Lock()
         log.info(

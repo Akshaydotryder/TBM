@@ -106,9 +106,11 @@ measurement:
 anomaly:
   backend: "none"             # none | anomalib
   model: "patchcore"          # patchcore | dinomaly | efficient_ad | anomaly_dino
-  weights: "models/anomaly/model.pt"
+  weights: "models/anomaly/patchcore.pt"   # written by scripts/train_anomaly.py (<model>.pt + <model>.json)
   image_size: 256
-  threshold: 0.5              # normalised score threshold (set from validation set)
+  threshold: null             # null = use the threshold calibrated at training (sidecar .json); or a number
+  target_fpr: 0.05            # training calibrates the threshold to this false-alarm rate on GOOD validation crops
+  trust_local_weights: true   # allow loading our own pickled .pt exports from paths.models_dir only
   train:
     max_epochs: 1             # patchcore needs 1; efficient_ad / dinomaly need more
     batch_size: 8
@@ -119,6 +121,8 @@ anomaly:
 # -----------------------------------------------------------------------------
 synthetic:
   seed: 42
+  default_count: 2000         # scripts/generate_synthetic.py default
+  splits: {train: 0.7, valid: 0.15, test: 0.15}
   image_width: 960
   image_height: 720
   px_per_mm: 6.0
@@ -146,6 +150,7 @@ training:
     batch_size: 4
     grad_accum_steps: 4
     lr: 0.0001
+    early_stopping_patience: 8
     output_dir: "models/localiser"
 
 evaluation:

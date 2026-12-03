@@ -158,9 +158,11 @@ class AnomalyTrainSettings(_Section):
 class AnomalySettings(_Section):
     backend: Literal["none", "anomalib"] = "none"
     model: Literal["patchcore", "dinomaly", "efficient_ad", "anomaly_dino"] = "patchcore"
-    weights: Path = Path("models/anomaly/model.pt")
+    weights: Path = Path("models/anomaly/patchcore.pt")
     image_size: int = Field(256, ge=64)
-    threshold: float = Field(0.5, ge=0)
+    threshold: float | None = Field(None, ge=0)
+    target_fpr: float = Field(0.05, gt=0, lt=1)
+    trust_local_weights: bool = True
     train: AnomalyTrainSettings = AnomalyTrainSettings()
 
     @field_validator("weights", mode="after")
@@ -171,6 +173,8 @@ class AnomalySettings(_Section):
 
 class SyntheticSettings(_Section):
     seed: int = 42
+    default_count: int = Field(2000, ge=10)
+    splits: dict[str, float] = {"train": 0.7, "valid": 0.15, "test": 0.15}
     image_width: int = Field(960, ge=128)
     image_height: int = Field(720, ge=128)
     px_per_mm: float = Field(6.0, gt=0)
@@ -189,6 +193,7 @@ class LocaliserTrainSettings(_Section):
     batch_size: int = Field(4, ge=1)
     grad_accum_steps: int = Field(4, ge=1)
     lr: float = Field(1e-4, gt=0)
+    early_stopping_patience: int = Field(8, ge=1)
     output_dir: Path = Path("models/localiser")
 
     @field_validator("output_dir", mode="after")
