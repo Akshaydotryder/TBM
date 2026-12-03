@@ -43,6 +43,7 @@
   .pill { padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
   .pill.ok { background:rgba(47,191,113,.15); color:var(--ok); } .pill.bad { background:rgba(229,72,77,.15); color:var(--bad); }
   .muted { color:var(--muted); font-size:13px; }
+  .warn { color:#f0b429; font-size:13px; margin-top:8px; }
   .err { color:var(--bad); font-size:13px; margin-top:8px; white-space:pre-wrap; }
   .stats { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
   .stat { background:#0a0c10; border:1px solid var(--line); border-radius:10px; padding:10px 14px; min-width:110px; }
@@ -67,11 +68,13 @@
       <div class="panel">
         <h2>Camera</h2>
         <div class="row">
-          <input id="live-source" placeholder="source (blank = config): 0, video.mp4, data/synthetic/coco/test" style="flex:1;min-width:220px" />
+          <input id="live-source" placeholder="source: blank = config, 0 = webcam, demo, video.mp4, image folder" style="flex:1;min-width:220px" />
           <button class="btn" id="live-start">Start</button>
+          <button class="btn" id="live-demo" title="Stream the bundled test images (no camera needed)">Demo images</button>
           <button class="btn danger" id="live-stop">Stop</button>
         </div>
         <div class="view" id="live-view"><span>Stream stopped</span></div>
+        <div class="warn" id="live-warn"></div>
         <div class="err" id="live-err"></div>
       </div>
       <div class="panel">
@@ -209,15 +212,19 @@ async function loadReady() {
 
 // LIVE
 let livePoll = null;
-$("live-start").onclick = async () => {
+$("live-start").onclick = () => startLive($("live-source").value.trim());
+$("live-demo").onclick = () => startLive("demo");
+async function startLive(src) {
   $("live-err").textContent = "";
   try {
-    const src = $("live-source").value.trim();
+    // switching source: stop whatever is running first
+    const st = await api("/api/v1/stream/status");
+    if (st.running) { await api("/api/v1/stream/stop", { method: "POST" }); $("live-view").innerHTML = "<span>Starting…</span>"; }
     await api("/api/v1/stream/start", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(src ? { source: src } : {}) });
     showLiveStream();
   } catch (e) { $("live-err").textContent = e.message; }
-};
+}
 // attach the MJPEG feed + status polling (also used when the stream was started elsewhere, e.g. via the API)
 function showLiveStream() {
   if (!$("live-view").querySelector("img"))
@@ -240,6 +247,7 @@ async function pollLive() {
       ["Counts", Object.entries(s.counts || {}).map(([k, v]) => `${k}: ${v}`).join(", ") || "—"],
     ]);
     if (s.error) $("live-err").textContent = s.error;
+    $("live-warn").textContent = s.running && s.warning ? s.warning : "";
     if (s.running) showLiveStream();
     else {
       if (livePoll) { clearInterval(livePoll); livePoll = null; }

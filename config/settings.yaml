@@ -42,6 +42,9 @@ device:
 
 camera:
   source: "0"                 # webcam index ("0"), video file path, or image folder path
+  demo_source: "data/synthetic/coco/test"   # used by source "demo" / the dashboard "Demo images" button
+  black_frame_level: 8.0      # mean brightness (0-255) below which a frame counts as black
+  black_frame_count: 5        # consecutive black frames before warning (lens covered / camera key off)
   width: 1280
   height: 720
   fps: 15

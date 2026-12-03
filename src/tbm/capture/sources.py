@@ -85,6 +85,8 @@ class FolderSource:
 
 def open_source(cfg: CameraSettings, source: str | None = None) -> FrameSource:
     src = (source or cfg.source).strip()
+    if src.lower() == "demo":
+        src = cfg.demo_source.strip()
     if src.isdigit():
         return OpenCVSource(cfg, src)
     path = Path(src)

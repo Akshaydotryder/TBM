@@ -58,7 +58,10 @@ def draw_result(image: np.ndarray, result: InspectionResult, show_heatmap: bool 
             cv2.line(out, (x - 6, int(seg.edge_bottom_px)), (x + 6, int(seg.edge_bottom_px)), c, 2)
             cv2.line(out, (x, int(seg.edge_top_px)), (x, int(seg.edge_bottom_px)), c, 1)
 
-    title = f"{'PASS' if result.passed else 'FAIL'}  {cls.value}"
+    if cls is SpliceClass.NO_SPLICE:
+        title = "NO SPLICE IN VIEW"
+    else:
+        title = f"{'PASS' if result.passed else 'FAIL'}  {cls.value}"
     _label(out, title, (10, 34), color, 0.9)
     y = 70
     if m is not None and m.kind != "none":

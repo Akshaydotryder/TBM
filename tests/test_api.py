@@ -118,3 +118,32 @@ def test_auto_backends_fall_back_when_no_weights(tmp_path):
     insp = Inspector(s)
     assert insp.localiser.name == "classical"
     assert insp.anomaly.name == "none"
+
+
+def test_demo_source_keyword_resolves_to_config_folder(settings, tmp_path):
+    from tbm.capture.sources import FolderSource, open_source
+
+    gen = SpliceGenerator(settings.synthetic, settings.spec, seed=5)
+    cv2.imwrite(str(tmp_path / "a.png"), gen.generate().image)
+    cam = settings.camera.model_copy(update={"demo_source": str(tmp_path)})
+    src = open_source(cam, "demo")
+    assert isinstance(src, FolderSource) and src.read() is not None
+
+
+def test_black_camera_frames_raise_a_warning(client, tmp_path):
+    import time
+
+    import numpy as np
+
+    for i in range(8):
+        cv2.imwrite(str(tmp_path / f"{i}.png"), np.zeros((240, 320, 3), np.uint8))
+    assert client.post("/api/v1/stream/start", json={"source": str(tmp_path)}).status_code == 200
+    deadline = time.monotonic() + 10
+    st = {}
+    while time.monotonic() < deadline:
+        st = client.get("/api/v1/stream/status").json()
+        if st.get("warning"):
+            break
+        time.sleep(0.1)
+    client.post("/api/v1/stream/stop")
+    assert st["warning"] and "black frames" in st["warning"]

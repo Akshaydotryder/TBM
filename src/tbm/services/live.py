@@ -20,6 +20,12 @@ from tbm.vision.overlay import draw_result, encode_jpeg
 
 log = get_logger(__name__)
 
+BLACK_FRAME_WARNING = (
+    "Camera is sending black frames: open the webcam privacy shutter / press the camera key "
+    "(F10 on many ASUS laptops), and make sure no other app (Teams, Zoom, Camera) is using it. "
+    "No rig yet? Click 'Demo images'."
+)
+
 
 @dataclass
 class LiveStatus:
@@ -31,6 +37,7 @@ class LiveStatus:
     last_result: dict | None = None
     last_confirmed: dict | None = None
     error: str | None = None
+    warning: str | None = None
     started_at: float | None = None
     counts: dict = field(default_factory=dict)
 
@@ -78,6 +85,8 @@ class LiveInspectionService:
         last_class: SpliceClass | None = None
         t_window, n_window = time.monotonic(), 0
         result: InspectionResult | None = None
+        cam = self.settings.camera
+        dark_run = 0
         try:
             while not self._stop.is_set():
                 frame = src.read()
@@ -86,6 +95,8 @@ class LiveInspectionService:
                     break
                 self.status.frames_read += 1
                 n_window += 1
+                dark_run = dark_run + 1 if float(frame.mean()) < cam.black_frame_level else 0
+                self.status.warning = BLACK_FRAME_WARNING if dark_run >= cam.black_frame_count else None
                 if self.status.frames_read % every_n == 0 or result is None:
                     result = self.inspector.inspect(frame)
                     self.status.frames_inspected += 1

@@ -96,7 +96,8 @@ class EventsPage(BaseModel):
 
 
 class StreamStartRequest(BaseModel):
-    source: str | None = Field(None, description="Webcam index, video path or image folder; default from config")
+    source: str | None = Field(
+        None, description="Webcam index, video path, image folder or 'demo'; default from config")
 
 
 class StreamStatusOut(BaseModel):
@@ -108,6 +109,7 @@ class StreamStatusOut(BaseModel):
     last_result: dict | None
     last_confirmed: dict | None
     error: str | None
+    warning: str | None = None
     counts: dict
 
 

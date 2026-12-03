@@ -74,6 +74,9 @@ class DeviceSettings(_Section):
 
 class CameraSettings(_Section):
     source: str = "0"
+    demo_source: str = "data/synthetic/coco/test"
+    black_frame_level: float = Field(8.0, ge=0, le=255)
+    black_frame_count: int = Field(5, ge=1)
     width: int = 1280
     height: int = 720
     fps: int = Field(15, ge=1, le=120)
