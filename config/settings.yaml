@@ -72,7 +72,7 @@ spec:
 # Stage A — splice localiser
 # -----------------------------------------------------------------------------
 localiser:
-  backend: "classical"        # classical | rfdetr
+  backend: "auto"             # auto (rfdetr if trained weights exist, else classical) | classical | rfdetr
   roi_margin_mm: 6.0          # margin added around the detected splice band
   min_strip_width_frac: 0.15  # strip must cover at least this fraction of image width
   min_activity_score: 6.0     # classical: edge-activity peak (in MADs) needed to report a splice
@@ -104,17 +104,23 @@ measurement:
 # Stage C — anomaly detection (Anomalib)
 # -----------------------------------------------------------------------------
 anomaly:
-  backend: "none"             # none | anomalib
+  backend: "auto"             # auto (anomalib if trained weights exist, else none) | none | anomalib
   model: "patchcore"          # patchcore | dinomaly | efficient_ad | anomaly_dino
   weights: "models/anomaly/patchcore.pt"   # written by scripts/train_anomaly.py (<model>.pt + <model>.json)
   image_size: 256
   threshold: null             # null = use the threshold calibrated at training (sidecar .json); or a number
-  target_fpr: 0.05            # training calibrates the threshold to this false-alarm rate on GOOD validation crops
+  target_fpr: 0.02            # training calibrates the threshold to this false-alarm rate on GOOD validation crops
   trust_local_weights: true   # allow loading our own pickled .pt exports from paths.models_dir only
   train:
     max_epochs: 1             # patchcore needs 1; efficient_ad / dinomaly need more
     batch_size: 8
     num_workers: 0            # 0 is safest on Windows
+    max_images: 200           # cap GOOD training crops (memory-bank models do not need more; protects 6 GB GPUs)
+  model_params:               # passed to the Anomalib model constructor, per model
+    patchcore: {backbone: "wide_resnet50_2", coreset_sampling_ratio: 0.02, num_neighbors: 9}
+    dinomaly: {}
+    efficient_ad: {}
+    anomaly_dino: {}
 
 # -----------------------------------------------------------------------------
 # Synthetic data generator

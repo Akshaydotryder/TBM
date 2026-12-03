@@ -102,3 +102,18 @@ def test_stream_from_folder_runs_and_stops(client, settings, tmp_path):
 def test_dashboard_served(client):
     r = client.get("/")
     assert r.status_code == 200 and "TBM Splice Inspection" in r.text
+
+
+def test_auto_backends_fall_back_when_no_weights(tmp_path):
+    from tbm.core.config import load_settings
+    from tbm.pipeline.inspector import Inspector
+
+    s = load_settings(environ={
+        "TBM__LOGGING__FILE": "", "TBM__DEVICE__PREFER": "cpu",
+        "TBM__LOCALISER__BACKEND": "auto", "TBM__LOCALISER__RFDETR__WEIGHTS": str(tmp_path / "none.pth"),
+        "TBM__ANOMALY__BACKEND": "auto", "TBM__ANOMALY__WEIGHTS": str(tmp_path / "none.pt"),
+        "TBM__CALIBRATION__FILE": str(tmp_path / "none.yaml"),
+    })
+    insp = Inspector(s)
+    assert insp.localiser.name == "classical"
+    assert insp.anomaly.name == "none"

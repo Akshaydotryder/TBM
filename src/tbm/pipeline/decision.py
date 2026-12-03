@@ -56,12 +56,19 @@ class DecisionEngine:
                 hits[SpliceClass.FOLD_WRINKLE] = f"irregular splice: overlap spread {spread:.1f} mm"
         if abs(meas.angle_deg) > s.angle_max_deg:
             hits[SpliceClass.ANGLED_SPLICE] = f"angle {meas.angle_deg:+.1f}° > ±{s.angle_max_deg:.1f}°"
-        if s.anomaly_enabled and anomaly is not None and anomaly.is_anomalous:
-            hits.setdefault(SpliceClass.FOLD_WRINKLE, f"anomaly score {anomaly.score:.2f}")
+        anomalous = s.anomaly_enabled and anomaly is not None and anomaly.is_anomalous
+        anomaly_reason = f"anomaly score {anomaly.score:.2f}" if anomalous and anomaly else None
 
+        # Measured (geometric) defects define the class; the anomaly model is a catch-all
+        # that only labels a splice FOLD_WRINKLE when every measurement is in spec.
         for cls in DEFECT_PRIORITY:
             if cls in hits:
-                return Decision(cls, False, tuple(hits[c] for c in DEFECT_PRIORITY if c in hits))
+                reasons = [hits[c] for c in DEFECT_PRIORITY if c in hits]
+                if anomaly_reason:
+                    reasons.append(anomaly_reason)
+                return Decision(cls, False, tuple(reasons))
+        if anomaly_reason:
+            return Decision(SpliceClass.FOLD_WRINKLE, False, (f"abnormal appearance: {anomaly_reason}",))
         if meas.kind == "overlap":
             return Decision(SpliceClass.GOOD, True, (f"overlap {meas.overlap_mm:.1f} mm within spec",))
         return Decision(SpliceClass.GOOD, True, ("within spec",))

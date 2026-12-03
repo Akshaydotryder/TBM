@@ -40,9 +40,11 @@ def draw_result(image: np.ndarray, result: InspectionResult, show_heatmap: bool 
         if show_heatmap and result.anomaly is not None and result.anomaly.heatmap is not None:
             heat = np.asarray(result.anomaly.heatmap, dtype=np.float32)
             heat = cv2.resize(heat, (b.width, b.height))
-            cmap = cv2.applyColorMap((heat * 255).astype(np.uint8), cv2.COLORMAP_JET)
-            roi = out[b.y1:b.y2, b.x1:b.x2]
-            out[b.y1:b.y2, b.x1:b.x2] = cv2.addWeighted(roi, 0.6, cmap, 0.4, 0)
+            cmap = cv2.applyColorMap((heat * 255).astype(np.uint8), cv2.COLORMAP_JET).astype(np.float32)
+            # only colour regions at/above the anomaly threshold (0.5 on the calibrated scale)
+            alpha = (np.clip((heat - 0.45) / 0.3, 0.0, 1.0) * 0.6)[..., None]
+            roi = out[b.y1:b.y2, b.x1:b.x2].astype(np.float32)
+            out[b.y1:b.y2, b.x1:b.x2] = (roi * (1 - alpha) + cmap * alpha).astype(np.uint8)
         cv2.rectangle(out, (b.x1, b.y1), (b.x2 - 1, b.y2 - 1), color, 2)
 
     m = result.measurement

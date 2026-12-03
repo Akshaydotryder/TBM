@@ -126,7 +126,7 @@ class RFDETRSettings(_Section):
 
 
 class LocaliserSettings(_Section):
-    backend: Literal["classical", "rfdetr"] = "classical"
+    backend: Literal["auto", "classical", "rfdetr"] = "auto"
     roi_margin_mm: float = Field(6.0, ge=0)
     min_strip_width_frac: float = Field(0.15, gt=0, lt=1)
     min_activity_score: float = Field(6.0, gt=0)
@@ -153,17 +153,19 @@ class AnomalyTrainSettings(_Section):
     max_epochs: int = Field(1, ge=1)
     batch_size: int = Field(8, ge=1)
     num_workers: int = Field(0, ge=0)
+    max_images: int = Field(200, ge=10)
 
 
 class AnomalySettings(_Section):
-    backend: Literal["none", "anomalib"] = "none"
+    backend: Literal["auto", "none", "anomalib"] = "auto"
     model: Literal["patchcore", "dinomaly", "efficient_ad", "anomaly_dino"] = "patchcore"
     weights: Path = Path("models/anomaly/patchcore.pt")
     image_size: int = Field(256, ge=64)
     threshold: float | None = Field(None, ge=0)
-    target_fpr: float = Field(0.05, gt=0, lt=1)
+    target_fpr: float = Field(0.02, gt=0, lt=1)
     trust_local_weights: bool = True
     train: AnomalyTrainSettings = AnomalyTrainSettings()
+    model_params: dict[str, dict] = {}
 
     @field_validator("weights", mode="after")
     @classmethod

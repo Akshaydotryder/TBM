@@ -19,8 +19,8 @@ param(
     [switch]$Lan,               # listen on 0.0.0.0 so phones/tablets on the same Wi-Fi can open the dashboard
     [string]$Config,            # alternative settings file
     [string]$Camera,            # override camera.source (index, video path, image folder)
-    [ValidateSet("classical", "rfdetr")][string]$Localiser,
-    [ValidateSet("none", "anomalib")][string]$Anomaly,
+    [ValidateSet("auto", "classical", "rfdetr")][string]$Localiser,
+    [ValidateSet("auto", "none", "anomalib")][string]$Anomaly,
     [switch]$Cpu,               # force CPU inference
     [switch]$NoBrowser
 )

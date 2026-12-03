@@ -49,6 +49,9 @@ def create_app(settings: Settings | None = None, inspector: Inspector | None = N
         app.state.events = EventStore(settings.paths.db_path)
         app.state.live = LiveInspectionService(settings, app.state.inspector, app.state.events)
         app.state.generator = SpliceGenerator(settings.synthetic, settings.spec)
+        await asyncio.to_thread(
+            app.state.inspector.warmup, SpliceGenerator(settings.synthetic, settings.spec, seed=0).generate().image
+        )
         log.info("API started", extra={"host": settings.server.host, "port": settings.server.port})
         yield
         app.state.live.stop()

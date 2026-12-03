@@ -25,8 +25,8 @@ def main() -> int:
     ap.add_argument("--data", type=Path, default=base.paths.synthetic_dir)
     ap.add_argument("--split", default="test", choices=["train", "valid", "test"])
     ap.add_argument("--limit", type=int, default=None)
-    ap.add_argument("--localiser", choices=["classical", "rfdetr"], default=None)
-    ap.add_argument("--anomaly", choices=["none", "anomalib"], default=None)
+    ap.add_argument("--localiser", choices=["auto", "classical", "rfdetr"], default=None)
+    ap.add_argument("--anomaly", choices=["auto", "none", "anomalib"], default=None)
     ap.add_argument("--out", type=Path, default=base.evaluation.output_report)
     args = ap.parse_args()
 

@@ -58,6 +58,18 @@ def _images(folder: Path) -> list[Path]:
     return sorted(p for p in folder.glob("*.png"))
 
 
+def _subset(src: Path, dst: Path, max_images: int, seed: int) -> Path:
+    """Deterministic random subset of at most ``max_images`` training images."""
+    files = _images(src)
+    if len(files) <= max_images:
+        return src
+    rng = np.random.default_rng(seed)
+    dst.mkdir(parents=True, exist_ok=True)
+    for i in sorted(rng.choice(len(files), max_images, replace=False)):
+        shutil.copy2(files[i], dst / files[i].name)
+    return dst
+
+
 def train_anomaly(settings: Settings, data_root: Path, model_name: str | None = None) -> AnomalyTrainReport:
     cfg = settings.anomaly
     name = model_name or cfg.model
@@ -75,20 +87,21 @@ def train_anomaly(settings: Settings, data_root: Path, model_name: str | None = 
 
     device = resolve_device(settings.device.prefer)
     tc = cfg.train
+    run_dir = settings.paths.runs_dir / f"anomaly_{name}_{time.strftime('%Y%m%d_%H%M%S')}"
+    train_dir = _subset(data_root / "train/good", run_dir / "train_good", tc.max_images, settings.synthetic.seed)
     datamodule = Folder(
         name="tbm_splice",
         root=data_root,
-        normal_dir="train/good",
-        normal_test_dir="valid/good",
-        abnormal_dir="valid/defect",
+        normal_dir=train_dir,
+        normal_test_dir=data_root / "valid/good",
+        abnormal_dir=data_root / "valid/defect",
         train_batch_size=tc.batch_size,
         eval_batch_size=tc.batch_size,
         num_workers=tc.num_workers,
         val_split_mode="same_as_test",
         seed=settings.synthetic.seed,
     )
-    model = getattr(am, _MODEL_CLASSES[name])()
-    run_dir = settings.paths.runs_dir / f"anomaly_{name}_{time.strftime('%Y%m%d_%H%M%S')}"
+    model = getattr(am, _MODEL_CLASSES[name])(**cfg.model_params.get(name, {}))
     engine = Engine(
         max_epochs=tc.max_epochs,
         accelerator="gpu" if device == "cuda" else "cpu",

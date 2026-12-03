@@ -47,6 +47,21 @@ def test_anomaly_flags_fold_only_when_enabled(settings):
     assert eng.decide(LOC, _m(ov=5), a).splice_class is SpliceClass.FOLD_WRINKLE
 
 
+def test_measured_defect_wins_over_anomaly(settings):
+    eng = DecisionEngine(settings.spec, settings.measurement)
+    a = AnomalyResult(0.9, True, "x")
+    d = eng.decide(LOC, _m(ov=5, angle=12), a)
+    assert d.splice_class is SpliceClass.ANGLED_SPLICE
+    assert any("anomaly" in r for r in d.reasons)
+    assert eng.decide(LOC, _m(ov=1.5), a).splice_class is SpliceClass.UNDER_OVERLAP
+
+
+def test_anomaly_ignored_when_disabled(settings):
+    spec = settings.spec.model_copy(update={"anomaly_enabled": False})
+    d = DecisionEngine(spec, settings.measurement).decide(LOC, _m(ov=5), AnomalyResult(0.9, True, "x"))
+    assert d.splice_class is SpliceClass.GOOD
+
+
 def test_no_splice(settings):
     loc = Localisation(None, 0, 100, 0.0, "test")
     d = DecisionEngine(settings.spec, settings.measurement).decide(loc, None, None)

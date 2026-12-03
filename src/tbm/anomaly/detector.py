@@ -111,8 +111,9 @@ class AnomalibDetector:
         score = _to_float(pred.pred_score)
         heat = _to_map(getattr(pred, "anomaly_map", None))
         if heat is not None:
-            lo, hi = float(heat.min()), float(heat.max())
-            heat = (heat - lo) / (hi - lo + 1e-8)
+            # Keep the model's calibrated scale (Anomalib post-processing maps the image
+            # threshold to 0.5); never min-max per crop, or GOOD crops would look "hot".
+            heat = np.clip(heat, 0.0, 1.0).astype(np.float32)
         return AnomalyResult(
             score=score, is_anomalous=score >= self.threshold, backend=self.name, heatmap=heat
         )
@@ -121,4 +122,9 @@ class AnomalibDetector:
 def build_anomaly_detector(cfg: AnomalySettings, device: str, models_dir: Path) -> AnomalyDetector:
     if cfg.backend == "anomalib":
         return AnomalibDetector(cfg, device, models_dir)
+    if cfg.backend == "auto" and Path(cfg.weights).exists():
+        try:
+            return AnomalibDetector(cfg, device, models_dir)
+        except ModelNotAvailableError as exc:
+            log.warning("auto: anomaly model unavailable, anomaly stage disabled", extra={"reason": str(exc)})
     return NullAnomalyDetector()

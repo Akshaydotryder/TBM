@@ -8,7 +8,8 @@
     3. Detects an NVIDIA GPU and installs the matching PyTorch build (CUDA or CPU)
     4. Installs the pinned dependency set (requirements.lock.txt) + this project
     5. Creates runtime folders, generates a small synthetic demo set (unless -SkipData)
-    6. Runs the environment check and the test-suite (unless -SkipTests)
+    6. Trains the PatchCore anomaly model if missing (unless -SkipTrain)
+    7. Runs the environment check and the test-suite (unless -SkipTests)
 
     Safe to re-run: it only installs what is missing. Use -Force for a clean venv.
 
@@ -23,7 +24,8 @@ param(
     [switch]$Cpu,            # force CPU-only PyTorch even if a GPU exists
     [switch]$InstallPython,  # install Python 3.11 with winget if missing
     [switch]$SkipTests,
-    [switch]$SkipData
+    [switch]$SkipData,
+    [switch]$SkipTrain       # do not train the anomaly model (PatchCore) when it is missing
 )
 
 $ErrorActionPreference = "Stop"
@@ -145,6 +147,18 @@ if (-not $SkipData) {
         Invoke-Checked $VenvPy @((Join-Path $Root "scripts\generate_synthetic.py"), "--n", "300") "synthetic data"
         Ok "data\synthetic"
     } else { Ok "synthetic demo set already present" }
+}
+
+# ---- 5b. Anomaly model (PatchCore, ~30 s on GPU, a few minutes on CPU) ---------
+if (-not $SkipTrain -and -not $SkipData) {
+    $weights = Join-Path $Root "models\anomaly\patchcore.pt"
+    if (-not (Test-Path $weights)) {
+        Step "Training the anomaly model (PatchCore) on the synthetic GOOD splices"
+        $env:TBM__LOGGING__LEVEL = "WARNING"
+        Invoke-Checked $VenvPy @((Join-Path $Root "scripts\train_anomaly.py"), "--model", "patchcore") "anomaly training"
+        Remove-Item Env:\TBM__LOGGING__LEVEL
+        Ok "models\anomaly\patchcore.pt"
+    } else { Ok "anomaly model already trained" }
 }
 
 # ---- 6. Checks ---------------------------------------------------------------

@@ -163,4 +163,9 @@ class RFDETRLocaliser:
 def build_localiser(cfg: LocaliserSettings, device: str) -> Localiser:
     if cfg.backend == "rfdetr":
         return RFDETRLocaliser(cfg, device)
+    if cfg.backend == "auto" and cfg.rfdetr.weights.exists():
+        try:
+            return RFDETRLocaliser(cfg, device)
+        except ModelNotAvailableError as exc:
+            log.warning("auto: RF-DETR unavailable, using classical localiser", extra={"reason": str(exc)})
     return ClassicalLocaliser(cfg)

@@ -9,6 +9,16 @@ AI vision demo for a **Tire Building Machine (TBM)** client. CEO (Suman Das) sit
 - 2026-12-03 — 10 extra use cases parked as backup → `BACKUP_USE_CASES.md`.
 - 2026-12-03 — **Chosen use case: #1 Ply splice / overlap inspection.** Full plan in `PLAN.md` (3-stage: RF-DETR localiser → OpenCV mm measurement → Anomalib anomaly → rule engine). User will say where to start.
 
+- 2026-12-03 — No fixed dates: one continuous build (phases P0–P8 in PLAN.md §12).
+- 2026-12-03 — **Built P0–P6**: central config (`config/settings.yaml`, env overrides `TBM__SECTION__KEY`), FastAPI+uvicorn (`python -m tbm.serve`), dashboard, synthetic generator, classical localiser, mm measurement, PatchCore anomaly (GPU, trains in ~25 s), RF-DETR training script, evaluation, calibrate/capture tools, `scripts/setup.ps1` + `scripts/start.ps1`, CI. Synthetic test: 94% class acc, 99.4% defect recall, 6% false alarms, overlap MAE 0.18 mm, ~25 ms/frame GPU.
+- Known limits: overlaps < ~1.5 mm under-measured at 6 px/mm; folds often labelled OPEN_SPLICE (still FAIL). RF-DETR not trained yet (classical localiser already 100% on synthetic).
+- **Next:** P7 real rig (build rig → calibrate → capture S1–S5 → retrain → evaluate on S5).
+
+## How to run
+- Setup: `powershell -ExecutionPolicy Bypass -File scripts\setup.ps1` · Start: `scripts\start.ps1` (`-Lan` for phones)
+- Tests: `.venv\Scripts\python.exe -m pytest -q` · Lint: `ruff check src tests scripts`
+- Keep `scripts/setup.ps1`, `requirements.lock.txt` and README up to date whenever deps/scripts change.
+
 ## Git rules (strict)
 - Repo: https://github.com/Akshaydotryder/TBM.git, branch `main`. **Commit + push after every change.**
 - Author/committer: **Akshaydotryder** only (repo-local config, GitHub noreply email). Never the global `akvoid1` identity.

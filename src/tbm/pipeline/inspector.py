@@ -51,6 +51,14 @@ class Inspector:
             },
         )
 
+    def warmup(self, image: np.ndarray) -> float:
+        """Run one inspection so GPU kernels/allocations happen before the first real request."""
+        t0 = time.perf_counter()
+        self.inspect(image, px_per_mm=self.calibration.px_per_mm)
+        ms = (time.perf_counter() - t0) * 1000
+        log.info("Pipeline warm-up done", extra={"ms": round(ms, 1)})
+        return ms
+
     def inspect(self, image: np.ndarray, px_per_mm: float | None = None) -> InspectionResult:
         if image is None or image.ndim not in (2, 3) or image.size == 0:
             raise InvalidInputError("Image is empty or has an unsupported shape")
