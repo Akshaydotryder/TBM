@@ -1,0 +1,30 @@
+# environments
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# large data / models / outputs
+data/raw/
+data/crops/
+data/coco/
+data/synthetic/
+models/
+runs/
+logs/
+*.pth
+*.pt
+*.onnx
+*.ckpt
+*.bin
+*.zip
+*.mp4
+*.avi
+
+# keep metadata
+!data/meta/
+
+# local tool settings
+.claude/settings.local.json
+.env
