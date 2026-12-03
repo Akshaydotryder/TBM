@@ -1,6 +1,6 @@
 # PLAN — Use Case 1: Ply Splice / Overlap Inspection on a Tire Building Drum
 
-**Owner:** Akshay (+ Prithwin) · **Created:** 3 Dec 2026 · **Demo:** 14 Dec 2026 (client site visit, CEO Suman Das)
+**Owner:** Akshay (+ Prithwin) · **Goal:** client site-visit demo (CEO Suman Das)
 **One-liner:** A camera watches the building drum, finds every ply splice, **measures the overlap / gap in mm**, flags **open splice / excess overlap / folded or abnormal splice**, and shows PASS/FAIL live.
 
 ---
@@ -17,7 +17,7 @@
 9. Testing & evaluation
 10. App / integration / deployment
 11. Demo preparation
-12. Day-by-day schedule (3 → 14 Dec)
+12. Build sequence (continuous)
 13. Risks & mitigations
 14. Repo structure & conventions
 15. Definition of Done
@@ -333,26 +333,21 @@ Run full pipeline on 20 held-out videos → per-splice decision vs ground truth;
 
 ---
 
-## 12. Day-by-day schedule
+## 12. Build sequence (continuous, no fixed dates)
 
-| Date | Work | Deliverable |
+Work proceeds as one continuous pipeline; each phase starts when the previous one's exit check passes.
+
+| # | Phase | Exit check |
 |---|---|---|
-| **Wed 3 Dec** | Plan, repo, env setup, synthetic generator v1 | `PLAN.md`, `requirements.txt`, `scripts/synth_splice.py` |
-| **Thu 4 Dec** | Buy materials, build rig, camera + lighting, calibration; Anomalib smoke test on VisA | Rig working, `camera_calib.yaml` |
-| **Fri 5 Dec** | Capture S1, S2 (train) + capture tool; Stage B v1 on synthetic | ~350 images + metadata |
-| **Sat 6 Dec** | Capture S3 (train), S4 (val); labelling start | ~650 images, labels 50 % |
-| **Sun 7 Dec** | Finish labels; train Stage A (RF-DETR); Stage B tuning on real data | Detector v1, mm MAE on val |
-| **Mon 8 Dec** | Stage C benchmark (PatchCore, Dinomaly, EfficientAD, AnomalyDINO); pick best | `anomaly_benchmark.csv` |
-| **Tue 9 Dec** | Decision engine + end-to-end pipeline; capture S5 (locked test) + 20 videos | `pipeline.py` working |
-| **Wed 10 Dec** | Streamlit app; latency optimisation (ONNX/OpenVINO) | App v1 live on webcam |
-| **Thu 11 Dec** | Final evaluation on S5, robustness tests, eval report | `evaluation_report.md` |
-| **Fri 12 Dec** | Fix weak spots, thresholds, polish UI; record backup demo video | Demo-ready build |
-| **Sat 13 Dec** | Slides, rehearsal ×3 (one on a different table/lighting), pack | Deck + checklist |
-| **Sun 14 Dec** | 🎯 Client visit | — |
-
-Buffer: Stage B line-laser stretch only if raking-light accuracy fails by 8 Dec.
-
----
+| P0 | Foundation: repo layout, central config, logging, errors, venv + GPU, setup/start scripts, CI | `scripts/setup.ps1` + `pytest` green, `/health` OK |
+| P1 | Synthetic splice generator (images + exact mm ground truth + COCO labels) | Generates N images with metadata |
+| P2 | Stage B measurement + Stage A classical localiser, validated on synthetic | Measurement MAE on synthetic ≤ 0.3 mm (test) |
+| P3 | Stage D decision engine + pipeline orchestrator + event store | End-to-end test passes |
+| P4 | FastAPI service (uvicorn) + web dashboard (upload, live camera stream, events) | API tests pass, dashboard live |
+| P5 | Stage C anomaly training (Anomalib, GPU) + Stage A RF-DETR training (GPU) | Trained models load in pipeline |
+| P6 | Evaluation script + report | `reports/evaluation_report.md` generated |
+| P7 | Real rig: calibrate, capture S1–S5, label, retrain, re-evaluate | KPIs (§2.2) on locked test S5 |
+| P8 | Demo hardening: thresholds, latency, backup video, slides | Definition of Done (§15) |
 
 ## 13. Risks & mitigations
 
@@ -394,7 +389,7 @@ TBM/
 
 ---
 
-## 15. Definition of Done (for 14 Dec)
+## 15. Definition of Done (demo-ready)
 - [ ] Rig + calibration reproducible in < 10 min
 - [ ] ≥ 650 labelled train/val images + locked test session S5 + 20 videos
 - [ ] Stage A/B/C/D implemented, each with a test

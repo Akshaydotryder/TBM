@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TBM Splice Inspection</title>
+<style>
+  :root { --bg:#0f1115; --panel:#181b22; --line:#2a2f3a; --text:#e6e8ee; --muted:#9aa3b2;
+          --ok:#2fbf71; --bad:#e5484d; --warn:#f5a524; --accent:#4c8dff; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chip { font-size:12px; padding:4px 10px; border-radius:999px; background:var(--panel); border:1px solid var(--line); color:var(--muted); }
+  .chip b { color:var(--text); }
+  nav { display:flex; gap:4px; padding:10px 20px; border-bottom:1px solid var(--line); overflow-x:auto; }
+  nav button { background:none; border:0; color:var(--muted); padding:8px 14px; border-radius:8px; cursor:pointer; font-size:14px; }
+  nav button.active { background:var(--panel); color:var(--text); }
+  main { padding:20px; max-width:1300px; margin:0 auto; }
+  .tab { display:none; } .tab.active { display:block; }
+  .grid { display:grid; grid-template-columns: minmax(0,2fr) minmax(280px,1fr); gap:16px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .panel h2 { font-size:14px; margin:0 0 12px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  .view { width:100%; min-height:240px; background:#0a0c10; border-radius:8px; display:flex; align-items:center; justify-content:center; color:var(--muted); overflow:hidden; }
+  .view img { width:100%; height:auto; display:block; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+  input, select { background:#0a0c10; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:14px; }
+  button.btn { background:var(--accent); color:white; border:0; border-radius:8px; padding:9px 16px; font-size:14px; cursor:pointer; }
+  button.btn.secondary { background:#2a2f3a; } button.btn.danger { background:var(--bad); }
+  button.btn:disabled { opacity:.5; cursor:not-allowed; }
+  .verdict { font-size:28px; font-weight:800; padding:14px; border-radius:10px; text-align:center; margin-bottom:12px; }
+  .verdict.pass { background:rgba(47,191,113,.15); color:var(--ok); }
+  .verdict.fail { background:rgba(229,72,77,.15); color:var(--bad); }
+  .verdict.none { background:rgba(245,165,36,.12); color:var(--warn); }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; }
+  .kv { display:grid; grid-template-columns: auto 1fr; gap:6px 12px; font-size:14px; }
+  .kv div:nth-child(odd) { color:var(--muted); }
+  .pill { padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
+  .pill.ok { background:rgba(47,191,113,.15); color:var(--ok); } .pill.bad { background:rgba(229,72,77,.15); color:var(--bad); }
+  .muted { color:var(--muted); font-size:13px; }
+  .err { color:var(--bad); font-size:13px; margin-top:8px; white-space:pre-wrap; }
+  .stats { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .stat { background:#0a0c10; border:1px solid var(--line); border-radius:10px; padding:10px 14px; min-width:110px; }
+  .stat .n { font-size:22px; font-weight:700; } .stat .l { font-size:12px; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>TBM Splice Inspection</h1>
+  <div class="chips" id="chips"><span class="chip">connecting…</span></div>
+</header>
+<nav>
+  <button data-tab="live" class="active">Live</button>
+  <button data-tab="synthetic">Synthetic test</button>
+  <button data-tab="upload">Upload image</button>
+  <button data-tab="events">Events</button>
+</nav>
+<main>
+  <!-- LIVE -->
+  <section class="tab active" id="tab-live">
+    <div class="grid">
+      <div class="panel">
+        <h2>Camera</h2>
+        <div class="row">
+          <input id="live-source" placeholder="source (blank = config): 0, video.mp4, data/synthetic/test/images" style="flex:1;min-width:220px" />
+          <button class="btn" id="live-start">Start</button>
+          <button class="btn danger" id="live-stop">Stop</button>
+        </div>
+        <div class="view" id="live-view"><span>Stream stopped</span></div>
+        <div class="err" id="live-err"></div>
+      </div>
+      <div class="panel">
+        <h2>Current splice</h2>
+        <div class="verdict none" id="live-verdict">—</div>
+        <div class="kv" id="live-kv"></div>
+        <h2 style="margin-top:16px">Session</h2>
+        <div class="kv" id="live-session"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SYNTHETIC -->
+  <section class="tab" id="tab-synthetic">
+    <div class="grid">
+      <div class="panel">
+        <h2>Generated splice</h2>
+        <div class="row">
+          <select id="syn-class">
+            <option value="">random class</option>
+            <option>GOOD</option><option>OPEN_SPLICE</option><option>EXCESS_OVERLAP</option>
+            <option>UNDER_OVERLAP</option><option>ANGLED_SPLICE</option><option>FOLD_WRINKLE</option>
+          </select>
+          <button class="btn" id="syn-go">Generate &amp; inspect</button>
+          <button class="btn secondary" id="syn-auto">Auto-run</button>
+        </div>
+        <div class="view" id="syn-view"><span>Press “Generate &amp; inspect”</span></div>
+        <div class="err" id="syn-err"></div>
+      </div>
+      <div class="panel">
+        <h2>Result vs ground truth</h2>
+        <div class="verdict none" id="syn-verdict">—</div>
+        <div class="kv" id="syn-kv"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- UPLOAD -->
+  <section class="tab" id="tab-upload">
+    <div class="grid">
+      <div class="panel">
+        <h2>Inspect an image</h2>
+        <div class="row">
+          <input type="file" id="up-file" accept="image/*" />
+          <input type="number" id="up-ppm" step="0.01" min="0" placeholder="px/mm (optional)" style="width:160px" />
+          <button class="btn" id="up-go">Inspect</button>
+        </div>
+        <div class="view" id="up-view"><span>Choose an image</span></div>
+        <div class="err" id="up-err"></div>
+      </div>
+      <div class="panel">
+        <h2>Result</h2>
+        <div class="verdict none" id="up-verdict">—</div>
+        <div class="kv" id="up-kv"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- EVENTS -->
+  <section class="tab" id="tab-events">
+    <div class="panel">
+      <h2>Inspection log</h2>
+      <div class="stats" id="ev-stats"></div>
+      <div class="row">
+        <label class="muted"><input type="checkbox" id="ev-defects" /> defects only</label>
+        <button class="btn secondary" id="ev-refresh">Refresh</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table><thead><tr><th>Time</th><th>Source</th><th>Class</th><th>Result</th><th>Overlap mm</th><th>Gap mm</th><th>Angle °</th><th>ms</th></tr></thead>
+        <tbody id="ev-body"><tr><td colspan="8" class="muted">No events yet</td></tr></tbody></table>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn secondary" id="ev-more" style="display:none">Load more</button></div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt = (v, d = 1) => (v === null || v === undefined) ? "—" : Number(v).toFixed(d);
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, opts);
+  const isJson = (res.headers.get("content-type") || "").includes("application/json");
+  const body = isJson ? await res.json() : await res.text();
+  if (!res.ok) {
+    const e = body && body.error ? `${body.error.code}: ${body.error.message}` : `HTTP ${res.status}`;
+    throw new Error(e);
+  }
+  return body;
+}
+
+// tabs
+document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("active", x === b));
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.id === "tab-" + b.dataset.tab));
+  if (b.dataset.tab === "events") loadEvents(true);
+}));
+
+function setVerdict(el, result) {
+  el.className = "verdict " + (result.splice_class === "NO_SPLICE" ? "none" : result.passed ? "pass" : "fail");
+  el.textContent = (result.splice_class === "NO_SPLICE" ? "NO SPLICE" : result.passed ? "PASS" : "FAIL") +
+    (result.splice_class === "NO_SPLICE" ? "" : " · " + result.splice_class.replace("_", " "));
+}
+function kv(el, rows) {
+  el.innerHTML = rows.map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join("");
+}
+function resultRows(r) {
+  const m = r.measurement || {}; const a = r.anomaly;
+  return [
+    ["Measurement", m.kind || "—"],
+    ["Overlap", m.kind === "overlap" ? `${fmt(m.overlap_mm)} mm (min ${fmt(m.overlap_min_mm)}, max ${fmt(m.overlap_max_mm)})` : "—"],
+    ["Gap", m.kind === "gap" ? `${fmt(m.gap_mm)} mm` : "—"],
+    ["Angle", m.kind ? `${fmt(m.angle_deg)}°` : "—"],
+    ["Anomaly", a ? `${fmt(a.score, 2)} ${a.is_anomalous ? "(anomalous)" : ""}` : "off"],
+    ["Localiser", `${r.localisation.backend} (${fmt(r.localisation.confidence, 2)})`],
+    ["Reasons", (r.reasons || []).join("; ")],
+    ["Latency", `${fmt(r.latency_ms, 0)} ms`],
+  ];
+}
+
+// header chips
+async function loadReady() {
+  try {
+    const r = await api("/ready"); const s = await api("/api/v1/spec");
+    const dev = r.device.gpu ? `GPU ${r.device.gpu}` : r.device.selected.toUpperCase();
+    $("chips").innerHTML = [
+      `<span class="chip"><b>${dev}</b></span>`,
+      `<span class="chip">localiser <b>${r.localiser}</b></span>`,
+      `<span class="chip">anomaly <b>${r.anomaly}</b></span>`,
+      `<span class="chip">scale <b>${fmt(r.px_per_mm, 2)} px/mm</b></span>`,
+      `<span class="chip">spec <b>${s.overlap_min_mm}–${s.overlap_max_mm} mm</b>, angle ±${s.angle_max_deg}°</span>`,
+    ].join("");
+  } catch (e) { $("chips").innerHTML = `<span class="chip" style="color:var(--bad)">API offline: ${e.message}</span>`; }
+}
+
+// LIVE
+let livePoll = null;
+$("live-start").onclick = async () => {
+  $("live-err").textContent = "";
+  try {
+    const src = $("live-source").value.trim();
+    await api("/api/v1/stream/start", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(src ? { source: src } : {}) });
+    $("live-view").innerHTML = `<img src="/api/v1/stream.mjpg?t=${Date.now()}" alt="live" />`;
+    if (!livePoll) livePoll = setInterval(pollLive, 500);
+  } catch (e) { $("live-err").textContent = e.message; }
+};
+$("live-stop").onclick = async () => {
+  try { await api("/api/v1/stream/stop", { method: "POST" }); } catch (e) { $("live-err").textContent = e.message; }
+  $("live-view").innerHTML = "<span>Stream stopped</span>";
+  clearInterval(livePoll); livePoll = null; pollLive();
+};
+async function pollLive() {
+  try {
+    const s = await api("/api/v1/stream/status");
+    if (s.last_result) { setVerdict($("live-verdict"), s.last_result); kv($("live-kv"), resultRows(s.last_result)); }
+    kv($("live-session"), [
+      ["Running", s.running ? "yes" : "no"], ["Source", s.source || "—"], ["FPS", fmt(s.fps)],
+      ["Frames", `${s.frames_read} read / ${s.frames_inspected} inspected`],
+      ["Last confirmed", s.last_confirmed ? `${s.last_confirmed.splice_class} (${s.last_confirmed.value_mm} mm)` : "—"],
+      ["Counts", Object.entries(s.counts || {}).map(([k, v]) => `${k}: ${v}`).join(", ") || "—"],
+    ]);
+    if (s.error) $("live-err").textContent = s.error;
+    if (!s.running && livePoll) { clearInterval(livePoll); livePoll = null; }
+  } catch (e) { $("live-err").textContent = e.message; }
+}
+
+// SYNTHETIC
+let autoTimer = null;
+async function runSynthetic() {
+  $("syn-err").textContent = "";
+  try {
+    const cls = $("syn-class").value;
+    const out = await api("/api/v1/synthetic", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cls ? { splice_class: cls } : {}) });
+    $("syn-view").innerHTML = `<img src="data:image/jpeg;base64,${out.annotated_jpeg_b64}" />`;
+    setVerdict($("syn-verdict"), out.result);
+    const gt = out.ground_truth; const ok = gt.splice_class === out.result.splice_class;
+    kv($("syn-kv"), [
+      ["Ground truth", `<b>${gt.splice_class}</b>`],
+      ["Predicted", `<b>${out.result.splice_class}</b> <span class="pill ${ok ? "ok" : "bad"}">${ok ? "correct" : "mismatch"}</span>`],
+      ["True overlap / gap", `${fmt(gt.overlap_mm)} / ${fmt(gt.gap_mm)} mm`],
+      ["True angle", `${fmt(gt.angle_deg)}°`],
+      ...resultRows(out.result),
+    ]);
+  } catch (e) { $("syn-err").textContent = e.message; }
+}
+$("syn-go").onclick = runSynthetic;
+$("syn-auto").onclick = () => {
+  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; $("syn-auto").textContent = "Auto-run"; return; }
+  runSynthetic(); autoTimer = setInterval(runSynthetic, 1500); $("syn-auto").textContent = "Stop auto-run";
+};
+
+// UPLOAD
+$("up-go").onclick = async () => {
+  $("up-err").textContent = "";
+  const f = $("up-file").files[0];
+  if (!f) { $("up-err").textContent = "Choose an image first"; return; }
+  const fd = new FormData(); fd.append("file", f);
+  const ppm = $("up-ppm").value; const q = ppm ? `?px_per_mm=${encodeURIComponent(ppm)}` : "";
+  $("up-go").disabled = true;
+  try {
+    const out = await api("/api/v1/inspect" + q, { method: "POST", body: fd });
+    $("up-view").innerHTML = `<img src="data:image/jpeg;base64,${out.annotated_jpeg_b64}" />`;
+    setVerdict($("up-verdict"), out.result); kv($("up-kv"), resultRows(out.result));
+  } catch (e) { $("up-err").textContent = e.message; }
+  finally { $("up-go").disabled = false; }
+};
+
+// EVENTS
+let evCursor = null;
+async function loadEvents(reset) {
+  try {
+    if (reset) { evCursor = null; $("ev-body").innerHTML = ""; }
+    const st = await api("/api/v1/stats");
+    $("ev-stats").innerHTML = [["Total", st.total], ["Good", st.good], ["Defects", st.total - st.good - (st.by_class.NO_SPLICE || 0)],
+      ...Object.entries(st.by_class).filter(([k]) => k !== "GOOD")]
+      .map(([l, n]) => `<div class="stat"><div class="n">${n}</div><div class="l">${l}</div></div>`).join("");
+    const q = new URLSearchParams({ limit: 50, defects_only: $("ev-defects").checked });
+    if (evCursor) q.set("before", evCursor);
+    const page = await api("/api/v1/events?" + q);
+    const rows = page.items.map((e) => `<tr><td>${new Date(e.created_at).toLocaleTimeString()}</td><td>${e.source}</td>
+      <td>${e.splice_class}</td><td><span class="pill ${e.passed ? "ok" : "bad"}">${e.passed ? "PASS" : "FAIL"}</span></td>
+      <td>${fmt(e.overlap_mm)}</td><td>${fmt(e.gap_mm)}</td><td>${fmt(e.angle_deg)}</td><td>${fmt(e.latency_ms, 0)}</td></tr>`).join("");
+    if (reset && !rows) $("ev-body").innerHTML = `<tr><td colspan="8" class="muted">No events yet</td></tr>`;
+    else $("ev-body").insertAdjacentHTML("beforeend", rows);
+    evCursor = page.next_before; $("ev-more").style.display = evCursor ? "inline-block" : "none";
+  } catch (e) { $("ev-body").innerHTML = `<tr><td colspan="8" class="err">${e.message}</td></tr>`; }
+}
+$("ev-refresh").onclick = () => loadEvents(true);
+$("ev-defects").onchange = () => loadEvents(true);
+$("ev-more").onclick = () => loadEvents(false);
+
+loadReady(); pollLive();
+</script>
+</body>
+</html>
