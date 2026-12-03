@@ -30,6 +30,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
+$env:PYTHONWARNINGS = "ignore"   # keep library deprecation warnings out of the setup output
 
 # ---- Versions (single place to bump) -----------------------------------------
 $PY_VERSION      = "3.11"
@@ -105,9 +106,20 @@ Invoke-Checked $VenvPy @("-m", "pip", "install", "--upgrade", "pip", "setuptools
 # ---- 3. PyTorch (GPU if possible) --------------------------------------------
 Step "Compute device"
 $UseCuda = $false
-if (-not $Cpu -and (Get-Command nvidia-smi -ErrorAction SilentlyContinue)) {
-    $gpu = (& nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2>$null | Select-Object -First 1)
-    if ($LASTEXITCODE -eq 0 -and $gpu) { $UseCuda = $true; Ok "NVIDIA GPU: $gpu" }
+if (-not $Cpu) {
+    $gpu = $null
+    $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
+    if ($smi) {
+        # capture ALL output first: truncating the pipeline (Select -First) kills nvidia-smi early
+        $lines = @(& $smi.Source --query-gpu=name,driver_version --format=csv,noheader 2>$null)
+        if ($LASTEXITCODE -eq 0 -and $lines.Count -gt 0 -and $lines[0]) { $gpu = "$($lines[0])".Trim() }
+    }
+    if (-not $gpu) {
+        # fallback: ask Windows which display adapters are installed
+        $nv = Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "NVIDIA" } | Select-Object -First 1
+        if ($nv) { $gpu = "$($nv.Name) (driver $($nv.DriverVersion))" }
+    }
+    if ($gpu) { $UseCuda = $true; Ok "NVIDIA GPU: $gpu" }
 }
 if (-not $UseCuda) { Warn "No usable NVIDIA GPU (or -Cpu given) - installing CPU build (slower, still works)" }
 
@@ -124,7 +136,8 @@ if ($have -eq $want) {
 
 # ---- 4. Dependencies + project -----------------------------------------------
 Step "Installing pinned dependencies (requirements.lock.txt)"
-Invoke-Checked $VenvPy @("-m", "pip", "install", "-q", "-r", (Join-Path $Root "requirements.lock.txt")) "dependency install"
+# --no-deps: the lock file is a complete pinned set, so pip must not re-resolve (and swap) torch
+Invoke-Checked $VenvPy @("-m", "pip", "install", "-q", "--no-deps", "-r", (Join-Path $Root "requirements.lock.txt")) "dependency install"
 Invoke-Checked $VenvPy @("-m", "pip", "install", "-q", "--no-deps", "-e", $Root) "project install"
 # guard: some packages can pull a CPU torch - re-assert the intended build
 $have = & $VenvPy -c "import torch;print(torch.__version__)" 2>$null
@@ -133,6 +146,8 @@ if ($have -ne $want) {
     $url = if ($UseCuda) { $TORCH_CUDA_URL } else { $TORCH_CPU_URL }
     Invoke-Checked $VenvPy @("-m", "pip", "install", "-q", "--force-reinstall", "--no-deps", "torch==$TORCH_VERSION", "torchvision==$TV_VERSION", "--index-url", $url) "PyTorch restore"
 }
+& $VenvPy -m pip check 2>&1 | Tee-Object -FilePath $LogFile -Append | Out-Null
+if ($LASTEXITCODE -ne 0) { Warn "pip check reported dependency conflicts - see $LogFile" }
 Ok "dependencies installed"
 
 # ---- 5. Folders + demo data --------------------------------------------------

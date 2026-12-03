@@ -7,6 +7,9 @@ from __future__ import annotations
 import importlib
 import platform
 import sys
+import warnings
+
+warnings.filterwarnings("ignore")
 
 
 def _ver(mod: str) -> str | None:
