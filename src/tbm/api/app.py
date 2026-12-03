@@ -226,6 +226,7 @@ def create_app(settings: Settings | None = None, inspector: Inspector | None = N
 
         @app.get("/", include_in_schema=False)
         async def index():
-            return FileResponse(WEB_DIR / "index.html")
+            # no-cache: browsers must revalidate so a dashboard update is never hidden by a stale copy
+            return FileResponse(WEB_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
     return app

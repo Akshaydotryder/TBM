@@ -102,6 +102,7 @@ def test_stream_from_folder_runs_and_stops(client, settings, tmp_path):
 def test_dashboard_served(client):
     r = client.get("/")
     assert r.status_code == 200 and "TBM Splice Inspection" in r.text
+    assert r.headers["cache-control"] == "no-cache"
 
 
 def test_auto_backends_fall_back_when_no_weights(tmp_path):

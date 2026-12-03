@@ -39,6 +39,7 @@
   th { color:var(--muted); font-weight:600; }
   .kv { display:grid; grid-template-columns: auto 1fr; gap:6px 12px; font-size:14px; }
   .kv div:nth-child(odd) { color:var(--muted); }
+  .kv div { min-width:0; overflow-wrap:anywhere; }
   .pill { padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
   .pill.ok { background:rgba(47,191,113,.15); color:var(--ok); } .pill.bad { background:rgba(229,72,77,.15); color:var(--bad); }
   .muted { color:var(--muted); font-size:13px; }
@@ -214,10 +215,15 @@ $("live-start").onclick = async () => {
     const src = $("live-source").value.trim();
     await api("/api/v1/stream/start", { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(src ? { source: src } : {}) });
-    $("live-view").innerHTML = `<img src="/api/v1/stream.mjpg?t=${Date.now()}" alt="live" />`;
-    if (!livePoll) livePoll = setInterval(pollLive, 500);
+    showLiveStream();
   } catch (e) { $("live-err").textContent = e.message; }
 };
+// attach the MJPEG feed + status polling (also used when the stream was started elsewhere, e.g. via the API)
+function showLiveStream() {
+  if (!$("live-view").querySelector("img"))
+    $("live-view").innerHTML = `<img src="/api/v1/stream.mjpg?t=${Date.now()}" alt="live" />`;
+  if (!livePoll) livePoll = setInterval(pollLive, 500);
+}
 $("live-stop").onclick = async () => {
   try { await api("/api/v1/stream/stop", { method: "POST" }); } catch (e) { $("live-err").textContent = e.message; }
   $("live-view").innerHTML = "<span>Stream stopped</span>";
@@ -234,7 +240,11 @@ async function pollLive() {
       ["Counts", Object.entries(s.counts || {}).map(([k, v]) => `${k}: ${v}`).join(", ") || "—"],
     ]);
     if (s.error) $("live-err").textContent = s.error;
-    if (!s.running && livePoll) { clearInterval(livePoll); livePoll = null; }
+    if (s.running) showLiveStream();
+    else {
+      if (livePoll) { clearInterval(livePoll); livePoll = null; }
+      if ($("live-view").querySelector("img")) $("live-view").innerHTML = "<span>Stream stopped</span>";
+    }
   } catch (e) { $("live-err").textContent = e.message; }
 }
 
