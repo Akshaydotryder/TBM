@@ -75,3 +75,14 @@ Invalid values are rejected at startup.
 
 Results so far: see [reports/evaluation_report.md](reports/evaluation_report.md) (synthetic data — validates the
 pipeline; real-rig numbers come after data collection).
+
+## Static concept demo (scripted detections)
+A separate page that plays pre-annotated TBM clips (boxes + labels drawn with OpenCV) with an alerts panel that fires
+only while the video plays and only when each detection is on screen. No model runs; detections are scripted in
+`config/static_demo.yaml` (clips, boxes, timing, severity, text).
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\start_static_demo.ps1            # http://127.0.0.1:8090
+powershell -ExecutionPolicy Bypass -File scripts\start_static_demo.ps1 -Rebuild   # after editing the YAML
+```
+Source videos are third-party downloads (not in git); rendered media goes to `demo_static/media/` (not in git).

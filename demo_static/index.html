@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TBM AI Vision - Defect Monitoring</title>
+<style>
+  :root { --bg:#0b0d11; --panel:#141820; --panel2:#1a1f29; --line:#262c38; --text:#e7eaf0; --muted:#8a93a5;
+          --info:#3cc85a; --ref:#00c8e6; --warn:#ffaa00; --crit:#ff3b3b; --accent:#4c8dff; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--text); font:14px/1.4 "Segoe UI",system-ui,sans-serif; }
+  header { display:flex; align-items:center; gap:16px; padding:10px 18px; border-bottom:1px solid var(--line); background:#0f1218; }
+  header h1 { font-size:17px; margin:0; font-weight:700; letter-spacing:.3px; }
+  .live { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:var(--muted); }
+  .dot { width:9px; height:9px; border-radius:50%; background:#555; }
+  .dot.on { background:var(--crit); box-shadow:0 0 8px var(--crit); animation:blink 1s infinite; }
+  @keyframes blink { 50% { opacity:.35; } }
+  header .sp { flex:1; }
+  .chip { font-size:12px; padding:4px 10px; border-radius:999px; background:var(--panel); border:1px solid var(--line); color:var(--muted); }
+  .chip b { color:var(--text); }
+  main { display:grid; grid-template-columns: 260px minmax(0,1fr) 380px; gap:14px; padding:14px; height:calc(100% - 52px - 30px); }
+  @media (max-width:1200px) { main { grid-template-columns: 1fr; height:auto; } }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; min-height:0; }
+  .panel h2 { margin:0; padding:12px 14px; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); border-bottom:1px solid var(--line); display:flex; align-items:center; gap:8px; }
+  .panel h2 .sp { flex:1; }
+  .scroll { overflow:auto; min-height:0; flex:1; }
+  /* clip list */
+  .clip { display:flex; gap:10px; padding:10px 12px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .clip:hover { background:var(--panel2); }
+  .clip.active { background:#1c2433; box-shadow: inset 3px 0 0 var(--accent); }
+  .clip img { width:92px; height:52px; object-fit:cover; border-radius:6px; background:#000; }
+  .clip .t { font-weight:600; font-size:13px; }
+  .clip .u { font-size:11px; color:var(--muted); margin-top:2px; }
+  .tagu { display:inline-block; font-size:10px; padding:1px 7px; border-radius:999px; background:#22304a; color:#9cc0ff; margin-top:4px; }
+  /* player */
+  .stage { position:relative; background:#000; flex:1; display:flex; align-items:center; justify-content:center; min-height:0; }
+  video { width:100%; height:100%; max-height:100%; object-fit:contain; background:#000; display:block; }
+  .toast { position:absolute; top:52px; left:50%; transform:translateX(-50%); background:rgba(200,30,30,.92); color:#fff; padding:10px 18px;
+           border-radius:10px; font-weight:700; font-size:15px; letter-spacing:.3px; box-shadow:0 8px 30px rgba(0,0,0,.5); opacity:0; transition:opacity .25s; pointer-events:none; }
+  .toast.show { opacity:1; }
+  .toast.warn { background:rgba(230,150,0,.94); }
+  .controls { display:flex; gap:8px; align-items:center; padding:10px 12px; border-top:1px solid var(--line); flex-wrap:wrap; }
+  button { background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 12px; cursor:pointer; font-size:13px; }
+  button:hover { border-color:#3a4458; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  label.tg { display:inline-flex; gap:6px; align-items:center; color:var(--muted); font-size:12px; cursor:pointer; }
+  .meta { color:var(--muted); font-size:12px; margin-left:auto; }
+  /* alerts */
+  .counts { display:flex; gap:6px; padding:10px 12px; border-bottom:1px solid var(--line); }
+  .cnt { flex:1; text-align:center; background:var(--panel2); border-radius:8px; padding:6px 4px; }
+  .cnt .n { font-size:20px; font-weight:800; }
+  .cnt .l { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+  .cnt.c .n { color:var(--crit); } .cnt.w .n { color:var(--warn); } .cnt.i .n { color:var(--info); }
+  .filters { display:flex; gap:6px; padding:8px 12px; border-bottom:1px solid var(--line); }
+  .filters button { padding:4px 10px; font-size:12px; }
+  .filters button.on { background:#22304a; border-color:#3a5a90; }
+  .alert { display:flex; gap:10px; padding:10px 12px; border-bottom:1px solid var(--line); cursor:pointer; animation:slide .35s ease-out; border-left:4px solid transparent; }
+  .alert:hover { background:var(--panel2); }
+  .alert.critical { border-left-color:var(--crit); background:rgba(255,59,59,.06); }
+  .alert.warn { border-left-color:var(--warn); }
+  .alert.info { border-left-color:var(--info); }
+  .alert.ref { border-left-color:var(--ref); }
+  @keyframes slide { from { transform:translateX(30px); opacity:0; } to { transform:none; opacity:1; } }
+  .alert img { width:96px; height:64px; object-fit:cover; border-radius:6px; background:#000; flex:none; }
+  .alert .h { display:flex; gap:6px; align-items:center; }
+  .sev { font-size:10px; font-weight:800; padding:2px 6px; border-radius:4px; letter-spacing:.05em; }
+  .sev.critical { background:var(--crit); color:#fff; } .sev.warn { background:var(--warn); color:#111; }
+  .sev.info { background:#1f4a2a; color:var(--info); } .sev.ref { background:#103a44; color:var(--ref); }
+  .alert .lbl { font-weight:700; font-size:13px; }
+  .alert .d { font-size:12px; color:#c3c9d5; margin-top:3px; }
+  .alert .m { font-size:11px; color:var(--muted); margin-top:4px; }
+  .empty { color:var(--muted); text-align:center; padding:40px 20px; font-size:13px; }
+  footer { height:30px; display:flex; align-items:center; justify-content:center; color:#5d6577; font-size:11px; border-top:1px solid var(--line); }
+</style>
+</head>
+<body>
+<header>
+  <h1>TBM AI Vision &middot; Defect Monitoring</h1>
+  <span class="live"><span class="dot" id="live-dot"></span><span id="live-txt">IDLE</span></span>
+  <span class="sp"></span>
+  <span class="chip">Station <b id="station">-</b></span>
+  <span class="chip">Model <b>splice-inspector v1</b></span>
+  <span class="chip"><b id="clock">--:--:--</b></span>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>Camera feeds</h2>
+    <div class="scroll" id="clips"></div>
+  </section>
+
+  <section class="panel">
+    <h2><span id="cam-title">-</span><span class="sp"></span><span id="cam-usecase" class="tagu"></span></h2>
+    <div class="stage">
+      <video id="video" playsinline preload="auto" controls></video>
+      <div class="toast" id="toast"></div>
+    </div>
+    <div class="controls">
+      <button class="primary" id="btn-play">&#9654; Play</button>
+      <button id="btn-restart">&#8635; Restart</button>
+      <button id="btn-next">Next feed &#9197;</button>
+      <label class="tg"><input type="checkbox" id="chk-auto" checked /> Auto-play next feed</label>
+      <label class="tg"><input type="checkbox" id="chk-sound" checked /> Alert sound</label>
+      <span class="meta" id="meta"></span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Alerts<span class="sp"></span><button id="btn-clear" style="padding:3px 9px;font-size:11px">Clear</button></h2>
+    <div class="counts">
+      <div class="cnt c"><div class="n" id="n-crit">0</div><div class="l">Defects</div></div>
+      <div class="cnt w"><div class="n" id="n-warn">0</div><div class="l">Warnings</div></div>
+      <div class="cnt i"><div class="n" id="n-info">0</div><div class="l">Detections</div></div>
+    </div>
+    <div class="filters">
+      <button data-f="all" class="on">All</button>
+      <button data-f="defects">Defects &amp; warnings</button>
+      <button data-f="critical">Defects only</button>
+    </div>
+    <div class="scroll" id="alerts"><div class="empty" id="empty">No alerts yet.<br/>Press <b>Play</b> - alerts appear the moment a detection shows up in the video.</div></div>
+  </section>
+</main>
+<footer id="footer"></footer>
+
+<script src="media/demo_data.js"></script>
+<script>
+(() => {
+  const D = window.DEMO;
+  const $ = (id) => document.getElementById(id);
+  const video = $("video");
+  let cur = 0, fired = new Set(), filter = "all", audioCtx = null, toastTimer = null;
+  const log = [];  // {alert, clip, wall}
+
+  $("station").textContent = D.station;
+  if (D.show_disclaimer) $("footer").textContent = D.disclaimer_text; else $("footer").style.display = "none";
+  setInterval(() => $("clock").textContent = new Date().toLocaleTimeString(), 500);
+
+  // ---- clip list
+  $("clips").innerHTML = D.clips.map((c, i) => `
+    <div class="clip" data-i="${i}">
+      <img src="${c.poster}" alt="" />
+      <div><div class="t">${c.title}</div><div class="u">${c.camera}</div><span class="tagu">${c.usecase}</span></div>
+    </div>`).join("");
+  document.querySelectorAll(".clip").forEach(el => el.onclick = () => { load(+el.dataset.i); play(); });
+
+  function load(i) {
+    cur = (i + D.clips.length) % D.clips.length;
+    const c = D.clips[cur];
+    fired = new Set();
+    video.src = c.video; video.poster = c.poster; video.load();
+    $("cam-title").textContent = `${c.camera} - ${c.title}`;
+    $("cam-usecase").textContent = c.usecase;
+    document.querySelectorAll(".clip").forEach(el => el.classList.toggle("active", +el.dataset.i === cur));
+    meta();
+  }
+  function play() { ensureAudio(); video.play().catch(() => {}); }
+  function meta() { $("meta").textContent = `${video.currentTime.toFixed(1)} / ${(D.clips[cur].duration).toFixed(1)} s`; }
+
+  // ---- alert engine: fire only while playing and only when the detection is on screen
+  function check() {
+    const c = D.clips[cur], t = video.currentTime;
+    for (const a of c.alerts) {
+      if (!fired.has(a.id) && t >= a.t && t <= a.t_end + 0.25) { fired.add(a.id); push(a, c); }
+    }
+    meta();
+  }
+  function loop() { if (!video.paused && !video.ended) { check(); requestAnimationFrame(loop); } }
+  video.addEventListener("play", () => { setLive(true); requestAnimationFrame(loop); });
+  video.addEventListener("pause", () => setLive(false));
+  video.addEventListener("timeupdate", () => { if (!video.paused) check(); else meta(); });
+  video.addEventListener("seeked", () => {     // replaying a section re-arms the alerts after the new position
+    for (const a of D.clips[cur].alerts) if (a.t > video.currentTime) fired.delete(a.id);
+  });
+  video.addEventListener("ended", () => { setLive(false); if ($("chk-auto").checked) setTimeout(() => { load(cur + 1); play(); }, 1200); });
+
+  function setLive(on) { $("live-dot").classList.toggle("on", on); $("live-txt").textContent = on ? "LIVE INSPECTION" : "PAUSED"; }
+
+  function push(a, c) {
+    log.unshift({ a, c, wall: new Date() });
+    render();
+    if (a.severity === "critical" || a.severity === "warn") { toast(a); beep(a.severity); }
+  }
+  function visible(e) {
+    if (filter === "critical") return e.a.severity === "critical";
+    if (filter === "defects") return e.a.severity === "critical" || e.a.severity === "warn";
+    return true;
+  }
+  function render() {
+    const n = (s) => log.filter(e => e.a.severity === s).length;
+    $("n-crit").textContent = n("critical"); $("n-warn").textContent = n("warn"); $("n-info").textContent = n("info") + n("ref");
+    const rows = log.filter(visible);
+    if (!rows.length) { $("alerts").innerHTML = `<div class="empty">No alerts yet.<br/>Press <b>Play</b> - alerts appear the moment a detection shows up in the video.</div>`; return; }
+    $("alerts").innerHTML = rows.map((e, k) => {
+      const a = e.a, sevTxt = { critical: "DEFECT", warn: "WARNING", info: "DETECTED", ref: "REFERENCE" }[a.severity];
+      return `<div class="alert ${a.severity}" data-k="${log.indexOf(e)}">
+        ${a.thumb ? `<img src="media/${a.thumb}" alt="" />` : ""}
+        <div style="min-width:0">
+          <div class="h"><span class="sev ${a.severity}">${sevTxt}</span><span class="lbl">${a.label}</span></div>
+          ${a.detail ? `<div class="d">${a.detail}</div>` : ""}
+          <div class="m">${e.c.camera} &middot; T+${a.t.toFixed(1)}s &middot; conf ${(a.conf ?? 0).toFixed(2)} &middot; ${e.wall.toLocaleTimeString()}</div>
+        </div></div>`;
+    }).join("");
+    document.querySelectorAll(".alert").forEach(el => el.onclick = () => {
+      const e = log[+el.dataset.k], i = D.clips.indexOf(e.c);
+      if (i !== cur) load(i);
+      const go = () => { video.currentTime = Math.max(0, e.a.t - 0.5); video.pause(); };
+      if (video.readyState >= 1) go(); else video.addEventListener("loadedmetadata", go, { once: true });
+    });
+  }
+  function toast(a) {
+    const t = $("toast");
+    t.className = "toast show" + (a.severity === "warn" ? " warn" : "");
+    t.textContent = (a.severity === "critical" ? "⚠ DEFECT: " : "WARNING: ") + a.label;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = "toast", 2600);
+  }
+  function ensureAudio() { if (!audioCtx) try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  function beep(sev) {
+    if (!$("chk-sound").checked || !audioCtx) return;
+    const tones = sev === "critical" ? [[880, 0], [880, 0.18]] : [[660, 0]];
+    for (const [f, d] of tones) {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = f; o.type = "square"; g.gain.value = 0.05;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(audioCtx.currentTime + d); o.stop(audioCtx.currentTime + d + 0.12);
+    }
+  }
+
+  // ---- controls
+  $("btn-play").onclick = () => video.paused ? play() : video.pause();
+  video.addEventListener("play", () => $("btn-play").innerHTML = "&#10073;&#10073; Pause");
+  video.addEventListener("pause", () => $("btn-play").innerHTML = "&#9654; Play");
+  $("btn-restart").onclick = () => { video.currentTime = 0; fired = new Set(); play(); };
+  $("btn-next").onclick = () => { load(cur + 1); play(); };
+  $("btn-clear").onclick = () => { log.length = 0; render(); };
+  document.querySelectorAll(".filters button").forEach(b => b.onclick = () => {
+    filter = b.dataset.f; document.querySelectorAll(".filters button").forEach(x => x.classList.toggle("on", x === b)); render();
+  });
+  document.addEventListener("keydown", (e) => { if (e.code === "Space" && e.target === document.body) { e.preventDefault(); $("btn-play").click(); } });
+
+  load(0);
+})();
+</script>
+</body>
+</html>

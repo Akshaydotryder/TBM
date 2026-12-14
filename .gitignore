@@ -35,3 +35,6 @@ build/
 dist/
 .pytest_cache/
 .ruff_cache/
+
+# static demo renders (derived from third-party footage)
+demo_static/media/

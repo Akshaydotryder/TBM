@@ -1,0 +1,103 @@
+# Static (scripted) demo: pre-annotated TBM clips + time-synced alerts.
+# Build:  .venv\Scripts\python.exe scripts\build_static_demo.py
+# Run:    powershell -ExecutionPolicy Bypass -File scripts\start_static_demo.ps1
+#
+# Boxes are in 1280x720 output pixels at the event's `at` time (or per keyframe).
+# follow: camera  -> box moves with the estimated camera motion (static objects on the machine)
+# follow: none    -> box interpolated between keyframes only (moving people/hands)
+# severity: info | warn | critical
+
+output_dir: demo_static/media
+fps: 25
+width: 1280
+height: 720
+station: "TBM-01"
+show_disclaimer: true                # small "scripted detections" note in the page footer
+disclaimer_text: "Concept demo - detections are scripted for illustration"
+server:
+  host: 127.0.0.1
+  port: 8090
+
+clips:
+  - id: c1
+    title: "Inner liner splice - cut & join"
+    usecase: "Ply overlap"
+    source: "BTU TYRE BUILDING MACHINE.mp4"
+    start: 52.0
+    end: 60.0
+    camera: "CAM-2 drum front"
+    events:
+      - {label: "INNER LINER ON DRUM", severity: info, start: 52.3, end: 60.0, conf: 0.97, follow: camera, at: 53.0, box: [330, 110, 1120, 560]}
+      - {label: "OPERATOR HAND IN ZONE", severity: warn, start: 54.8, end: 57.8, conf: 0.91, follow: none,
+         detail: "Manual cut at splice - hand inside drum safety zone",
+         keyframes: [[55.0, [587, 380, 1280, 570]], [57.0, [590, 210, 1280, 560]], [57.8, [590, 210, 1280, 560]]]}
+      - {label: "EXCESS OVERLAP 11.6 mm", severity: critical, start: 58.2, end: 60.0, conf: 0.93, follow: camera, at: 58.2,
+         box: [430, 250, 800, 560], detail: "Ply splice overlap 11.6 mm > spec 3-8 mm"}
+
+  - id: c2
+    title: "Splice stitching by hand"
+    usecase: "Ply overlap"
+    source: "BTU TYRE BUILDING MACHINE.mp4"
+    start: 79.0
+    end: 87.0
+    camera: "CAM-2 drum front"
+    events:
+      - {label: "INNER LINER ON DRUM", severity: info, start: 79.3, end: 87.0, conf: 0.96, follow: camera, at: 80.0, box: [430, 240, 990, 715]}
+      - {label: "MANUAL STITCHING", severity: warn, start: 81.5, end: 86.5, conf: 0.88, follow: none,
+         detail: "Operator stitching splice - stitch quality not verified",
+         keyframes: [[82.0, [800, 240, 1280, 420]], [84.0, [820, 240, 1280, 440]], [86.0, [780, 230, 1280, 420]]]}
+      - {label: "OPEN SPLICE gap 3.4 mm", severity: critical, start: 83.5, end: 87.0, conf: 0.90, follow: camera, at: 83.5,
+         box: [560, 330, 900, 560], detail: "Splice ends not joined - gap 3.4 mm (spec: no gap)"}
+
+  - id: c3
+    title: "Ply on drum vs centre-line"
+    usecase: "Misalignment"
+    source: "vidssave.com Tyre  Tyre building Machine 720P.mp4"
+    start: 120.0
+    end: 133.0
+    camera: "CAM-1 servicer side"
+    events:
+      - {label: "PLY ON DRUM", severity: info, start: 120.3, end: 133.0, conf: 0.95, follow: camera, at: 121.0, box: [650, 230, 810, 700]}
+      - {label: "REF: CENTRE LINE", severity: ref, start: 121.0, end: 133.0, conf: 0.99, follow: camera, at: 121.0, box: [660, 235, 690, 695]}
+      - {label: "MISALIGNMENT 4.6 mm", severity: critical, start: 125.0, end: 131.0, conf: 0.92, follow: camera, at: 125.0,
+         box: [700, 230, 870, 690], detail: "Ply edge offset 4.6 mm from centre-line (tolerance +/-2.0 mm)"}
+
+  - id: c4
+    title: "Carcass marking line check"
+    usecase: "Misalignment"
+    source: "BTU TYRE BUILDING MACHINE.mp4"
+    start: 124.0
+    end: 136.0
+    camera: "CAM-2 drum front"
+    events:
+      - {label: "CARCASS ON DRUM", severity: info, start: 124.3, end: 136.0, conf: 0.97, follow: camera, at: 125.0, box: [400, 200, 1000, 715]}
+      - {label: "MARKING LINE", severity: ref, start: 126.0, end: 130.0, conf: 0.94, follow: camera, at: 126.0, box: [790, 230, 880, 540]}
+      - {label: "CENTRE-LINE OFFSET 2.7 mm", severity: warn, start: 130.0, end: 135.0, conf: 0.89, follow: camera, at: 130.0,
+         box: [790, 230, 880, 540], detail: "Marking line 2.7 mm off reference - near tolerance limit"}
+
+  - id: c5
+    title: "Carcass shaping close-up"
+    usecase: "Ply overlap / surface"
+    source: "VMI MAXX tire building.mp4"
+    start: 89.8
+    end: 93.5
+    camera: "CAM-3 shaping"
+    events:
+      - {label: "CARCASS SHAPING", severity: info, start: 89.9, end: 93.5, conf: 0.96, follow: camera, at: 90.5, box: [490, 0, 960, 720]}
+      - {label: "PLY SPLICE LINE", severity: ref, start: 90.3, end: 93.5, conf: 0.93, follow: camera, at: 90.5, box: [540, 370, 900, 430]}
+      - {label: "FOLD / WRINKLE", severity: critical, start: 91.0, end: 93.5, conf: 0.87, follow: camera, at: 91.0,
+         box: [540, 195, 900, 255], detail: "Wave in ply line - possible fold / trapped air"}
+
+  - id: c6
+    title: "Manual component placement"
+    usecase: "Missing component"
+    source: "vidssave.com motorcycle tyre building machine 720P.mp4"
+    start: 21.0
+    end: 31.0
+    camera: "CAM-4 operator side"
+    events:
+      - {label: "BUILDING DRUM", severity: info, start: 21.3, end: 31.0, conf: 0.95, follow: camera, at: 22.0, box: [400, 240, 813, 720]}
+      - {label: "OPERATOR", severity: info, start: 21.3, end: 31.0, conf: 0.98, follow: none,
+         keyframes: [[22.0, [930, 0, 1280, 720]], [25.0, [920, 0, 1280, 720]], [28.0, [627, 5, 1280, 720]], [30.5, [587, 5, 1255, 720]]]}
+      - {label: "MISSING: BEAD (LEFT)", severity: critical, start: 26.5, end: 31.0, conf: 0.91, follow: camera, at: 26.5,
+         box: [380, 330, 620, 640], detail: "Expected component not detected at step 3 (bead, left side)"}
